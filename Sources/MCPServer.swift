@@ -35,7 +35,7 @@ func startMCPServer() async {
                 ]),
                 "title": .object([
                     "type": .string("string"),
-                    "description": .string("Document title (used in header). Only applies when converting a single file. If omitted, the first H1 heading from the Markdown is used."),
+                    "description": .string("Document title (used in header and footer). Only applies when converting a single file. If omitted, the first H1 heading from the Markdown is used."),
                 ]),
                 "author": .object([
                     "type": .string("string"),

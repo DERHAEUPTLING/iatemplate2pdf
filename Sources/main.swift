@@ -299,17 +299,26 @@ struct TemplateConfig {
         return result
     }
 
-    func headerHTML(title: String, date: String) -> String? {
-        guard let file = headerFile, let html = readResource("\(file).html") else { return nil }
-        let populated = html
-            .replacingOccurrences(of: "<span data-title>&nbsp;</span>", with: "<span>\(title)</span>")
-            .replacingOccurrences(of: "<span data-date>&nbsp;</span>", with: "<span>\(date)</span>")
-        return inlineResources(in: populated)
+    /// Fills `<span data-title>` and `<span data-date>`; header and footer both support them, as in iA Writer.
+    private func fillTitleAndDate(_ html: String, title: String, date: String) -> String {
+        func escape(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+        }
+        return html
+            .replacingOccurrences(of: "<span data-title>&nbsp;</span>", with: "<span>\(escape(title))</span>")
+            .replacingOccurrences(of: "<span data-date>&nbsp;</span>", with: "<span>\(escape(date))</span>")
     }
 
-    func footerHTML(pageNumber: Int, pageCount: Int) -> String? {
+    func headerHTML(title: String, date: String) -> String? {
+        guard let file = headerFile, let html = readResource("\(file).html") else { return nil }
+        return inlineResources(in: fillTitleAndDate(html, title: title, date: date))
+    }
+
+    func footerHTML(pageNumber: Int, pageCount: Int, title: String, date: String) -> String? {
         guard let file = footerFile, let html = readResource("\(file).html") else { return nil }
-        let populated = html
+        let populated = fillTitleAndDate(html, title: title, date: date)
             .replacingOccurrences(of: "data-page-number >&nbsp;", with: "data-page-number>\(pageNumber)")
             .replacingOccurrences(of: "data-page-number>&nbsp;", with: "data-page-number>\(pageNumber)")
             .replacingOccurrences(of: "data-page-count >&nbsp;", with: "data-page-count>\(pageCount)")
@@ -539,7 +548,7 @@ func convertFile(inputURL: URL, outputURL: URL, template: TemplateConfig, render
 
     var footerPages: [PDFPage?] = []
     for p in 1...pageCount {
-        if let footerHTML = template.footerHTML(pageNumber: p, pageCount: pageCount) {
+        if let footerHTML = template.footerHTML(pageNumber: p, pageCount: pageCount, title: docTitle, date: dateStr) {
             let footerPDFPath = tmp.appendingPathComponent("md2pdf-footer-\(UUID().uuidString).pdf").path
             tempFiles.append(footerPDFPath)
             let zeroMargins = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)

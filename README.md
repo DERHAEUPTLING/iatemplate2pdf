@@ -145,7 +145,7 @@ Example.iatemplate/
     Resources/
       document.html     # Body layout
       header.html       # Header (logo, title, date)
-      footer.html       # Footer (page numbers, branding)
+      footer.html       # Footer (page numbers, title, date, branding)
       style.css         # Typography and layout
       *.svg             # Logos and icons
 ```
