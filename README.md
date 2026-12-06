@@ -81,6 +81,9 @@ iatemplate2pdf doc.md --template ~/path/to/Custom.iatemplate
 # Override title and author for a single conversion
 iatemplate2pdf doc.md --title "My Document" --author "Jane Doe"
 
+# Text for the template's footer placeholder (see below)
+iatemplate2pdf contract.md --footer "Contract · Version 12/2026"
+
 # Batch conversion
 iatemplate2pdf *.md --output-dir ./export/
 ```
@@ -91,11 +94,14 @@ iatemplate2pdf *.md --output-dir ./export/
 | --------------------- | ------------------------------------- | -------------------------- |
 | `--template <path>`   | Path to `.iatemplate` bundle          | Saved config               |
 | `--title <text>`      | Document title (single file only)     | First H1 heading           |
+| `--footer <text>`     | Text for `<span data-footer-text>&nbsp;</span>` in header or footer | Empty |
 | `--author <text>`     | Author name                           | Saved config / system user |
 | `--output-dir <path>` | Output directory for batch conversion | —                          |
 | `--setup`             | Configure default template and author | —                          |
 | `--list-templates`    | Show available templates              | —                          |
 | `--non-interactive`   | Never prompt for input (scripts/MCP)  | Auto-detected via TTY      |
+
+Placeholders in `header.html` and `footer.html`: `<span data-title>&nbsp;</span>` and `<span data-date>&nbsp;</span>` as in iA Writer (iA Writer fills `data-title` with the file name, iatemplate2pdf with `--title` or the first H1), the page placeholders, and `<span data-footer-text>&nbsp;</span>`. The last one is filled only with `--footer`; iA Writer leaves it empty. Use it for text that should appear only when asked for, such as a document version.
 
 ## MCP Server
 

@@ -300,25 +300,32 @@ struct TemplateConfig {
     }
 
     /// Fills `<span data-title>` and `<span data-date>`; header and footer both support them, as in iA Writer.
-    private func fillTitleAndDate(_ html: String, title: String, date: String) -> String {
+    /// `<span data-footer-text>` is our own placeholder: iA Writer leaves it empty, and it is filled only
+    /// when a text is given (`--footer`), so no file name or working title lands on every page by accident.
+    private func fillPlaceholders(_ html: String, title: String, date: String, footerText: String?) -> String {
         func escape(_ s: String) -> String {
             s.replacingOccurrences(of: "&", with: "&amp;")
                 .replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;")
         }
-        return html
+        var result = html
             .replacingOccurrences(of: "<span data-title>&nbsp;</span>", with: "<span>\(escape(title))</span>")
             .replacingOccurrences(of: "<span data-date>&nbsp;</span>", with: "<span>\(escape(date))</span>")
+        if let text = footerText {
+            result = result.replacingOccurrences(
+                of: "<span data-footer-text>&nbsp;</span>", with: "<span>\(escape(text))</span>")
+        }
+        return result
     }
 
-    func headerHTML(title: String, date: String) -> String? {
+    func headerHTML(title: String, date: String, footerText: String?) -> String? {
         guard let file = headerFile, let html = readResource("\(file).html") else { return nil }
-        return inlineResources(in: fillTitleAndDate(html, title: title, date: date))
+        return inlineResources(in: fillPlaceholders(html, title: title, date: date, footerText: footerText))
     }
 
-    func footerHTML(pageNumber: Int, pageCount: Int, title: String, date: String) -> String? {
+    func footerHTML(pageNumber: Int, pageCount: Int, title: String, date: String, footerText: String?) -> String? {
         guard let file = footerFile, let html = readResource("\(file).html") else { return nil }
-        let populated = fillTitleAndDate(html, title: title, date: date)
+        let populated = fillPlaceholders(html, title: title, date: date, footerText: footerText)
             .replacingOccurrences(of: "data-page-number >&nbsp;", with: "data-page-number>\(pageNumber)")
             .replacingOccurrences(of: "data-page-number>&nbsp;", with: "data-page-number>\(pageNumber)")
             .replacingOccurrences(of: "data-page-count >&nbsp;", with: "data-page-count>\(pageCount)")
@@ -501,7 +508,7 @@ class AnnotatedPDFPage: PDFPage {
 
 // MARK: - Convert a single Markdown file to PDF
 
-func convertFile(inputURL: URL, outputURL: URL, template: TemplateConfig, renderer: PDFRenderer, markdown: String, docTitle: String, author: String) -> Bool {
+func convertFile(inputURL: URL, outputURL: URL, template: TemplateConfig, renderer: PDFRenderer, markdown: String, docTitle: String, author: String, footerText: String?) -> Bool {
     guard let contentHTML = markdownToHTML(markdown) else {
         fputs("Error: Markdown conversion failed for \(inputURL.lastPathComponent)\n", stderr)
         return false
@@ -534,7 +541,7 @@ func convertFile(inputURL: URL, outputURL: URL, template: TemplateConfig, render
     var retainedDocs: [PDFDocument] = []
 
     var headerPage: PDFPage? = nil
-    if let headerHTML = template.headerHTML(title: docTitle, date: dateStr) {
+    if let headerHTML = template.headerHTML(title: docTitle, date: dateStr, footerText: footerText) {
         let headerPDFPath = tmp.appendingPathComponent("md2pdf-header-\(UUID().uuidString).pdf").path
         tempFiles.append(headerPDFPath)
         let zeroMargins = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
@@ -548,7 +555,7 @@ func convertFile(inputURL: URL, outputURL: URL, template: TemplateConfig, render
 
     var footerPages: [PDFPage?] = []
     for p in 1...pageCount {
-        if let footerHTML = template.footerHTML(pageNumber: p, pageCount: pageCount, title: docTitle, date: dateStr) {
+        if let footerHTML = template.footerHTML(pageNumber: p, pageCount: pageCount, title: docTitle, date: dateStr, footerText: footerText) {
             let footerPDFPath = tmp.appendingPathComponent("md2pdf-footer-\(UUID().uuidString).pdf").path
             tempFiles.append(footerPDFPath)
             let zeroMargins = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
@@ -674,6 +681,7 @@ func printUsage() {
     Options:
       --template <path>     Path to .iatemplate bundle
       --title <text>        Document title (single file only; default: first H1)
+      --footer <text>       Text for <span data-footer-text> in header/footer (default: empty)
       --author <text>       Author name (default: saved config or system user)
       --output-dir <path>   Output directory for batch conversion
       --setup               Configure default template and author
@@ -713,6 +721,7 @@ var outputPath: String?
 var outputDir: String?
 var templateFlag: String?
 var titleFlag: String?
+var footerFlag: String?
 var authorFlag: String?
 var runSetup = false
 var listTemplates = false
@@ -727,6 +736,9 @@ while idx < args.count {
     case "--title":
         idx += 1; guard idx < args.count else { fputs("Error: --title requires a value\n", stderr); exit(1) }
         titleFlag = args[idx]
+    case "--footer":
+        idx += 1; guard idx < args.count else { fputs("Error: --footer requires a value\n", stderr); exit(1) }
+        footerFlag = args[idx]
     case "--author":
         idx += 1; guard idx < args.count else { fputs("Error: --author requires a value\n", stderr); exit(1) }
         authorFlag = args[idx]
@@ -840,7 +852,7 @@ for inputPathStr in inputPaths {
     }
     fputs("Converting: \(inputURL.lastPathComponent)\n", stderr)
 
-    let ok = convertFile(inputURL: inputURL, outputURL: outURL, template: template, renderer: renderer, markdown: markdown, docTitle: docTitle, author: author)
+    let ok = convertFile(inputURL: inputURL, outputURL: outURL, template: template, renderer: renderer, markdown: markdown, docTitle: docTitle, author: author, footerText: footerFlag)
     if !ok { failures += 1 }
 }
 

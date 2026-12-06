@@ -37,6 +37,10 @@ func startMCPServer() async {
                     "type": .string("string"),
                     "description": .string("Document title (used in header and footer). Only applies when converting a single file. If omitted, the first H1 heading from the Markdown is used."),
                 ]),
+                "footer": .object([
+                    "type": .string("string"),
+                    "description": .string("Text for the template's <span data-footer-text> placeholder, e.g. document name and version. If omitted, the placeholder stays empty."),
+                ]),
                 "author": .object([
                     "type": .string("string"),
                     "description": .string("Author name. If omitted, uses the configured default author."),
@@ -170,6 +174,7 @@ private func handleConversion(_ arguments: [String: Value]?) async -> CallTool.R
 
     let outputDir = args["output_dir"]?.stringValue
     let titleFlag = args["title"]?.stringValue
+    let footerFlag = args["footer"]?.stringValue
 
     let resolvedTemplate = templatePath!
     let resolvedAuthor = author!
@@ -180,7 +185,8 @@ private func handleConversion(_ arguments: [String: Value]?) async -> CallTool.R
                 templatePath: resolvedTemplate,
                 author: resolvedAuthor,
                 outputDir: outputDir,
-                titleFlag: titleFlag
+                titleFlag: titleFlag,
+                footerFlag: footerFlag
             )
             continuation.resume(returning: output)
         }
@@ -323,7 +329,8 @@ private func runConversionProcess(
     templatePath: String,
     author: String,
     outputDir: String?,
-    titleFlag: String?
+    titleFlag: String?,
+    footerFlag: String?
 ) -> String {
     let binary = ProcessInfo.processInfo.arguments[0]
     var args = ["--non-interactive"] + files
@@ -331,6 +338,7 @@ private func runConversionProcess(
     args += ["--author", author]
     if let dir = outputDir { args += ["--output-dir", dir] }
     if let title = titleFlag, files.count == 1 { args += ["--title", title] }
+    if let footer = footerFlag { args += ["--footer", footer] }
 
     let process = Process()
     process.executableURL = URL(fileURLWithPath: binary)
